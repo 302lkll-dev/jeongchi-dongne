@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지역 지도 | 정치동네</title>
+<meta name="description" content="지도에서 지역을 선택하고 공개 프로필을 확인해 보세요.">
+<meta property="og:title" content="지역 지도 | 정치동네">
+<meta property="og:description" content="지도에서 지역을 선택하고 공개 프로필을 확인해 보세요.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%231e2a3a' d='M0 0h9v9H0zM11 0h9v9h-9zM0 11h9v9H0z'/%3E%3Cpath fill='%239199a5' d='M11 11h9v9h-9z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-nav="map.html">
+<main id="main" class="page"><div class="wrap">
+  <p class="kicker">지역 지도 · 공개에 동의한 프로필 기준</p><h1>우리 동네를 찾아보세요</h1><p>한반도 지도에서 지역을 선택하고, 공개 프로필을 확인해 보세요.</p>
+  <div class="map-card">
+    <div class="map-side">
+      <p class="kicker" id="mapPlace" aria-live="polite">대한민국 전체</p><h3 id="mapGuide">지도를 눌러 지역을 선택해 주세요</h3>
+      <p><button class="btn small" id="zoom" type="button">대한민국 확대</button></p>
+      <label for="search"><b>지역 이름으로 찾기</b></label><input id="search" type="search" placeholder="예: 아산시, 강남구" autocomplete="off"><div id="hits"></div>
+      <svg id="map" role="group" aria-label="대한민국 지역 지도"></svg>
+      <p class="muted">지도의 지역 또는 목록을 선택해 주세요.</p>
+    </div>
+    <div class="map-info"><p class="kicker">정치동네에 등록한 사람들</p><h2>지역별 공개 프로필</h2><div id="panel"></div></div>
+  </div>
+  <p class="muted" style="margin-top:18px">지도는 2026.10.01 행정경계 기준의 안내용 자료이며 작은 섬은 생략되었습니다. 울릉도와 독도는 위치 기호로 표시합니다. 프로필 수는 공개에 동의한 사람을 기준으로 합니다.</p>
+  <details class="muted"><summary>지도 출처</summary><p>본 데이터는 통계청 통계지리정보서비스(<a href="https://sgis.kostat.go.kr">SGIS</a>)에서 공공누리 제1유형으로 개방한 행정동 경계를 가공한 것이며(가공: <a href="https://github.com/vuski/admdongkor">vuski/admdongkor</a>), <a href="https://creativecommons.org/licenses/by/4.0/deed.ko">CC BY 4.0</a>으로 배포됩니다. 이 사이트에서 시·군·구 단위로 합치고 단순화했습니다. 북한 윤곽: Natural Earth.</p></details>
+</div></main>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/regions-data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/map.js"></script>
+</body>
+</html>
