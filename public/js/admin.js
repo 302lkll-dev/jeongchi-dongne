@@ -13,6 +13,7 @@
       { k: 'category', label: '분류', type: 'select', options: ['정치 입문', 'AI 활용', '선거법 기초'], req: true },
       { k: 'summary', label: '한 줄 소개', type: 'area' }, { k: 'body', label: '강의 상세 내용', type: 'area', rows: 8 },
       { k: 'video', label: '강의 영상', type: 'video' },
+      { k: 'members_only', label: '회원만 볼 수 있음', type: 'check', def: true },
       { k: 'price_text', label: '수강료 표시', def: '무료' }, { k: 'instructor_text', label: '강사 표시', def: '강사 섭외 중' },
       { k: 'status_text', label: '영상이 없을 때 표시할 상태', def: '준비 중' }, ORDER] },
     issues: { name: '지역 현안', title: 'title', fields: [
@@ -50,13 +51,13 @@
     const err = h('p', { class: 'error', role: 'alert' }, msg || ''), btn = h('button', { class: 'btn primary' }, '들어가기');
     root.replaceChildren(h('form', { class: 'card login-box', onsubmit: async e => {
       e.preventDefault(); btn.disabled = true; err.textContent = '';
-      const { error } = await db.auth.signInWithPassword({ email: C.ADMIN_EMAIL, password: key.value });
+      const { error } = await (App.keepLogin('tab'), db.auth).signInWithPassword({ email: C.ADMIN_EMAIL, password: key.value });
       btn.disabled = false;
       if (error) {
         err.textContent = error.status === 429 ? '시도가 너무 많습니다. 잠시 뒤 다시 입력해 주세요.' : error.status === 400 ? '관리자 키가 맞지 않습니다.' : korean(error);
         key.select(); return;
       }
-      start();
+      start(true);
     } }, h('h1', {}, '관리자'), h('p', {}, '관리자 키를 입력하면 글과 강의를 올릴 수 있습니다.'), h('label', { for: 'key' }, '관리자 키'), key, err, btn));
     key.focus();
   }
@@ -66,7 +67,8 @@
   function shell(...content) {
     root.replaceChildren(
       h('div', { class: 'row' }, h('h1', {}, '관리자'), h('button', { class: 'btn small', type: 'button', onclick: logout }, '나가기')),
-      h('div', { class: 'chips' }, Object.entries(TABLES).map(([k, t]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(k === tab), onclick: () => { if (busy) return; tab = k; listView(); } }, t.name))),
+      h('div', { class: 'chips' }, Object.entries(TABLES).map(([k, t]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(k === tab), onclick: () => { if (busy) return; tab = k; listView(); } }, t.name)),
+        h('button', { type: 'button', class: 'chip', 'aria-pressed': String(tab === 'members'), onclick: () => { if (busy) return; tab = 'members'; membersView(); } }, '회원')),
       ...content);
   }
   async function listView(note) {
@@ -77,9 +79,19 @@
       if (mine !== tab) return;
       box.replaceChildren(...(rows.length ? rows.map(r => h('div', { class: 'item' },
         h('button', { class: 'item-main', type: 'button', onclick: () => formView(r) }, h('b', {}, r[t.title]),
-          h('span', { class: 'muted' }, [r.is_published ? '공개' : '비공개', r.category || r.kind || r.role, r.sido, r.video_type && { none: '영상 없음', file: '영상 파일', youtube: '유튜브' }[r.video_type], fmtDate(r.updated_at) + ' 수정'].filter(Boolean).join(' · '))),
+          h('span', { class: 'muted' }, [r.is_published ? '공개' : r.user_id ? '검토 대기 (회원 신청)' : '비공개', r.category || r.kind || r.role, r.sido, r.video_type && { none: '영상 없음', file: '영상 파일', youtube: '유튜브' }[r.video_type], fmtDate(r.updated_at) + ' 수정'].filter(Boolean).join(' · '))),
         h('button', { class: 'btn small danger', type: 'button', onclick: () => del(r) }, '삭제'))) : [h('p', { class: 'empty' }, '아직 글이 없습니다.')]));
     } catch (e) { box.replaceChildren(h('p', { class: 'error', role: 'alert' }, korean(e))); }
+  }
+  async function membersView() {
+    const box = h('div', { class: 'admin-list' }, h('p', { class: 'empty' }, '불러오는 중…'));
+    shell(box);
+    const { data, count, error } = await db.from('members').select('nickname,sido,sigungu,created_at', { count: 'exact' }).order('created_at', { ascending: false }).limit(200);
+    if (tab !== 'members') return;
+    if (error) return box.replaceChildren(h('p', { class: 'error', role: 'alert' }, korean(error)));
+    box.replaceChildren(h('p', {}, '전체 회원 ' + count + '명' + (count > 200 ? ' (최근 200명 표시)' : '')),
+      ...data.map(m => h('div', { class: 'item' }, h('div', { class: 'item-main' }, h('b', {}, m.nickname), h('span', { class: 'muted' }, [App.place(m), fmtDate(m.created_at) + ' 가입'].filter(Boolean).join(' · '))))),
+      h('p', { class: 'muted' }, '이메일 확인과 계정 정지는 Supabase의 Authentication > Users에서 할 수 있습니다.'));
   }
   async function del(r) {
     if (!confirm('"' + r[TABLES[tab].title] + '" 을(를) 삭제할까요?' + (r.video_path ? ' 영상 파일도 함께 지워집니다.' : '') + ' 되돌릴 수 없습니다.')) return;
@@ -179,14 +191,15 @@
     };
   }
 
-  async function start() {
+  async function start(typed) {
     const { data } = await db.auth.getSession();
     if (!data.session) return loginView();
     const { data: ok, error } = await db.rpc('is_admin');
     if (error || !ok) {
-      if (!error) await db.auth.signOut({ scope: 'local' });
-      return loginView(error ? korean(error) : '이 계정은 아직 관리자로 지정되지 않았습니다. supabase/02_admin.sql을 실행해 주세요.');
+      if (!error && typed) await db.auth.signOut({ scope: 'local' });
+      return loginView(error ? korean(error) : !typed ? '' : '이 계정은 아직 관리자로 지정되지 않았습니다. supabase/02_admin.sql을 실행해 주세요.');
     }
+    if (!TABLES[tab]) tab = 'lectures';
     if (TABLES[location.hash.slice(1)]) tab = location.hash.slice(1);
     listView();
   }

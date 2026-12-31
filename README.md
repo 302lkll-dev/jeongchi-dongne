@@ -6,7 +6,7 @@ HTML·CSS·JS 사이트입니다. Render에서 열리고, 글과 영상은 Supab
 
 ## 1. Supabase (글, 영상, 관리자)
 
-> `jeongchi-dongne` 프로젝트를 만들고 1, 2, 5번은 끝냈습니다. 3, 4, 6번만 하면 됩니다.
+> `jeongchi-dongne` 프로젝트를 만들고 1~6번은 끝냈습니다.
 
 1. supabase.com 에서 프로젝트를 만듭니다.
 2. **SQL Editor** 에서 `supabase/01_schema.sql` 전체를 붙여넣고 Run.
@@ -16,7 +16,7 @@ HTML·CSS·JS 사이트입니다. Render에서 열리고, 글과 영상은 Supab
    - Auto Confirm User 체크
 4. `supabase/02_admin.sql` 에서 이메일 한 줄을 바꿔 Run.
 5. `supabase/03_seed.sql` Run (처음 글 넣기).
-6. **Authentication > Sign In / Providers** 에서 새 회원가입 허용을 끕니다.
+6. `supabase/04_members.sql`, 배포 뒤 `supabase/05_lock_video_links.sql` Run (회원 기능).
 
 ## 2. GitHub와 Render (사이트 주소)
 
@@ -38,6 +38,15 @@ HTML·CSS·JS 사이트입니다. Render에서 열리고, 글과 영상은 Supab
 - Pro로 올리면 Storage 설정에서 한도를 올리고 Render의 `MAX_VIDEO_MB`도 변경
 - 관리자 키 변경: Supabase의 Authentication > Users 에서 비밀번호 변경
 
+## 회원가입과 이메일
+
+Supabase 기본 메일은 프로젝트 팀원에게만, 시간당 2통만 갑니다. 그래서 둘 중 하나를 골라야 합니다.
+
+- **빠른 시작:** Authentication > Sign In / Providers > Email 에서 **Confirm email** 을 끕니다. 가입하면 바로 이용할 수 있지만 이메일이 본인 것인지 확인하지 않고, 비밀번호 찾기 메일도 가지 않습니다.
+- **정식 운영:** Authentication > Emails > SMTP Settings 에 메일 발송 서비스(Resend 등)를 연결하고 Confirm email 을 켭니다.
+
+두 경우 모두 Authentication > URL Configuration 의 **Site URL** 을 사이트 주소로, **Redirect URLs** 에 `사이트주소/account.html` 을 넣어야 메일 링크가 제대로 열립니다.
+
 ## 파일 구성
 
 | 파일 | 역할 |
@@ -48,6 +57,8 @@ HTML·CSS·JS 사이트입니다. Render에서 열리고, 글과 영상은 Supab
 | `render.yaml` | Render 배포 설정, 보안 헤더 |
 | `build.js` | 환경 변수를 넣어 배포 파일(`dist`) 만들기 |
 | `public/js/admin.js` | 관리자 키, 글쓰기·수정·삭제 |
+| `supabase/04_members.sql`, `05_…` | 회원, 회원 전용 강의, 프로필 신청 |
+| `public/js/login.js`, `account.js` | 로그인·회원가입, 내 정보 |
 | `public/js/upload.js` | 강의 영상 업로드 |
 | `public/js/common.js` | 메뉴, 데이터 읽기 |
 | `public/js/regions-data.js` | 시·도, 시·군·구 지도 |
@@ -55,6 +66,6 @@ HTML·CSS·JS 사이트입니다. Render에서 열리고, 글과 영상은 Supab
 
 ## 알아둘 점
 
-- 공개한 강의 영상은 누구나 볼 수 있습니다. **유료 강의는 회원·결제 기능을 붙인 뒤 올리세요.**
+- 강의는 회원 전용과 전체 공개 중에 고를 수 있습니다. **결제 기능은 없으니 유료 강의는 아직 올리지 마세요.**
 - 이용약관, 개인정보처리방침, 환불 규정은 초안입니다.
 - 지도 경계: 통계청 SGIS(공공누리 제1유형), vuski/admdongkor 가공(CC BY 4.0). `public/map.html`의 출처 표시는 지우지 마세요.

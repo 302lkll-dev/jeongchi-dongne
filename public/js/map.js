@@ -46,7 +46,8 @@
     $('#mapGuide').textContent = sgg ? '선택한 지역입니다' : sido ? '시·군·구를 선택해 주세요' : '지도를 눌러 지역을 선택해 주세요';
     if (!sido) {
       panel.replaceChildren(h('p', { class: 'lead' }, '시·도를 선택해 자세히 살펴보세요.'), h('h3', {}, '시·도 선택'),
-        h('div', { class: 'tiles' }, R.sido.map(r => tile(r.name, countOf(r.name), () => pickSido(r)))));
+        h('div', { class: 'tiles' }, R.sido.map(r => tile(r.name, countOf(r.name), () => pickSido(r)))),
+        h('a', { class: 'btn wide', href: 'account.html#profile' }, '내 공개 프로필 관리'));
       return;
     }
     const rows = profiles.filter(p => p.sido === sido.name && (!sgg || p.sigungu === sgg.name));

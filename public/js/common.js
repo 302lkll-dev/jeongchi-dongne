@@ -29,15 +29,29 @@
 
   // ---------- 데이터 ----------
   const connected = !!(C.SUPABASE_URL && C.SUPABASE_KEY);
-  // 관리자 로그인은 탭을 닫으면 풀리도록 sessionStorage 사용
+  // 로그인 보관: 회원은 계속 유지(localStorage), 관리자 화면 로그인은 탭을 닫으면 풀림(sessionStorage)
+  let keep = null;
+  const store = {
+    getItem: k => sessionStorage.getItem(k) ?? localStorage.getItem(k),
+    setItem(k, v) {
+      const tabOnly = keep === 'tab' || (!keep && sessionStorage.getItem(k) !== null);
+      (tabOnly ? localStorage : sessionStorage).removeItem(k);
+      (tabOnly ? sessionStorage : localStorage).setItem(k, v);
+    },
+    removeItem(k) { sessionStorage.removeItem(k); localStorage.removeItem(k); }
+  };
+  // 메일 링크로 돌아온 경우의 정보. 라이브러리가 주소에서 지우기 전에 읽어 둠
+  const fromMail = new URLSearchParams(location.hash.slice(1));
   const db = connected && window.supabase
-    ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { storage: window.sessionStorage, detectSessionInUrl: false } })
+    ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { storage: store, flowType: 'implicit', detectSessionInUrl: document.body.dataset.page === 'account' } })
     : null;
   const ORDER = {
     lectures: ['sort_order', true], instructors: ['sort_order', true], print_items: ['sort_order', true],
     issues: ['source_date', false], youth_notices: ['apply_end', true], profiles: ['name', true]
   };
 
+  // 영상 주소는 여기 없음. 볼 자격이 있을 때 lecture_video 로 따로 받음
+  const LECTURE_COLS = 'id,title,category,summary,body,price_text,instructor_text,status_text,video_type,members_only,sort_order,is_published';
   // all=true 는 관리자 화면용(초안 포함)
   async function list(table, { all = false } = {}) {
     if (!connected) return window.SAMPLE[table] || [];
@@ -45,7 +59,7 @@
     const [col, asc] = ORDER[table];
     const rows = [];
     for (let from = 0; ; from += 1000) {
-      let q = db.from(table).select('*').order(col, { ascending: asc, nullsFirst: false }).order('id');
+      let q = db.from(table).select(table === 'lectures' && !all ? LECTURE_COLS : '*').order(col, { ascending: asc, nullsFirst: false }).order('id');
       if (!all) q = q.eq('is_published', true);
       const { data, error } = await q.range(from, from + 999);
       if (error) throw error;
@@ -56,10 +70,16 @@
   async function getLecture(id) {
     if (!connected) return window.SAMPLE.lectures.find(l => l.id === id) || null;
     if (!/^[0-9a-f-]{36}$/i.test(id || '')) return null;
-    const { data, error } = await db.from('lectures').select('*').eq('id', id).maybeSingle();
+    const { data, error } = await db.from('lectures').select(LECTURE_COLS).eq('id', id).maybeSingle();
     if (error) throw error;
     return data;
   }
+  async function lectureVideo(id) {
+    const { data, error } = await db.rpc('lecture_video', { p_id: id });
+    if (error) throw error;
+    return data[0] || null;
+  }
+  const session = async () => (db ? (await db.auth.getSession()).data.session : null);
   async function videoUrl(path) {
     const { data, error } = await db.storage.from('lecture-videos').createSignedUrl(path, 6 * 3600);
     if (error) throw error;
@@ -84,7 +104,7 @@
   const hasVideo = l => l.video_type === 'file' || l.video_type === 'youtube';
   function lectureCard(l) {
     return h('a', { class: 'card lecture', href: 'course.html?id=' + encodeURIComponent(l.id) },
-      h('div', { class: 'row' }, h('span', { class: 'tag' }, l.category), h('span', { class: 'muted' }, hasVideo(l) ? '영상 보기' : l.status_text)),
+      h('div', { class: 'row' }, h('span', { class: 'tag' }, l.category), h('span', { class: 'muted' }, !hasVideo(l) ? l.status_text : l.members_only ? '회원 전용 영상' : '영상 보기')),
       h('h3', {}, l.title), h('p', {}, l.summary),
       h('div', { class: 'foot' }, [l.price_text, l.instructor_text].filter(Boolean).join(' · ')));
   }
@@ -111,10 +131,12 @@
     h('header', { class: 'site' }, h('div', { class: 'wrap bar' },
       h('a', { class: 'brand', href: 'index.html' }, logo(), C.SITE_NAME),
       h('nav', { 'aria-label': '주요 메뉴' }, NAV.map(([href, t]) => h('a', { href, 'aria-current': here === href ? 'page' : null }, t))),
-      h('a', { class: 'btn small login', href: 'admin.html' }, '관리자'))));
+      h('a', { class: 'btn small login', id: 'loginBtn', href: 'login.html' }, '로그인'))));
+  const showLogin = s => { const b = $('#loginBtn'); b.textContent = s ? '내 정보' : '로그인'; b.href = s ? 'account.html' : 'login.html'; };
+  if (db) { session().then(showLogin, () => {}); db.auth.onAuthStateChange((_, s) => showLogin(s)); }
   document.body.append(h('footer', { class: 'site' }, h('div', { class: 'wrap' },
     h('strong', {}, C.SITE_NAME), h('p', {}, '지역을 배우고, 생각을 준비하는 공간'),
-    h('p', { class: 'links' }, h('a', { href: 'terms.html' }, '이용약관'), h('a', { href: 'privacy.html' }, '개인정보처리방침'), h('a', { href: 'refund.html' }, '환불 규정')))));
+    h('p', { class: 'links' }, h('a', { href: 'terms.html' }, '이용약관'), h('a', { href: 'privacy.html' }, '개인정보처리방침'), h('a', { href: 'refund.html' }, '환불 규정'), h('a', { href: 'admin.html' }, '관리자')))));
 
-  window.App = { h, $, C, db, connected, list, getLecture, videoUrl, load, empty, lectureCard, hasVideo, regionSelect, chips, outLink, safeUrl, fmtDate, daysLeft, place, youtubeId };
+  window.App = { h, $, C, db, connected, session, fromMail, keepLogin: how => { keep = how; }, list, getLecture, lectureVideo, videoUrl, load, empty, lectureCard, hasVideo, regionSelect, chips, outLink, safeUrl, fmtDate, daysLeft, place, youtubeId };
 })();

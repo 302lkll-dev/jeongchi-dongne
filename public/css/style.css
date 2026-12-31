@@ -73,3 +73,9 @@ footer.site{background:#f3f5f8;border-top:1px solid var(--line);padding:32px 0 4
  .grid.c3{grid-template-columns:repeat(3,1fr)}.grid.c2{grid-template-columns:1fr 1fr}section{padding:60px 0}
  .map-card{display:grid;grid-template-columns:1.1fr 1fr}.map-info{border:0;border-left:1px solid var(--line);max-height:960px;overflow:auto}.map-side,.map-info{padding:28px}#map{height:640px}
 }
+.wide{display:block;width:100%;margin-top:14px}.under{display:flex;justify-content:space-between;margin-top:18px}
+#account section.card{padding:20px;margin-bottom:16px}.login-box .check{align-items:flex-start;font-weight:400;font-size:14.5px}.check input{flex:none}
+.result{margin:12px 0 0;font-size:14.5px}.result:empty{display:none}.lock{text-align:center;padding:16px}.lock b{color:var(--ink)}.lock .cta{justify-content:center;margin:0}
+footer .links{flex-wrap:wrap}
+@media(max-width:480px){.player.lock{aspect-ratio:auto;min-height:230px}}
+#profile .danger{margin-top:12px}#account .login-box{margin-top:20px}
