@@ -79,3 +79,4 @@ footer.site{background:#f3f5f8;border-top:1px solid var(--line);padding:32px 0 4
 footer .links{flex-wrap:wrap}
 @media(max-width:480px){.player.lock{aspect-ratio:auto;min-height:230px}}
 #profile .danger{margin-top:12px}#account .login-box{margin-top:20px}
+.social{width:100%;margin-bottom:14px}.social .wide{margin-top:0}.under{flex-wrap:wrap;gap:8px 16px}

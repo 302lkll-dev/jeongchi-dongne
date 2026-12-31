@@ -42,6 +42,8 @@ HTML·CSS·JS 사이트입니다. Render에서 열리고, 글과 영상은 Supab
 
 가입하면 인증 메일 없이 바로 이용할 수 있습니다. `supabase/functions/signup` 이 계정을 만들고, `supabase/06_signup_limit.sql` 이 대량 가입을 막습니다. 사이트 주소를 바꾸면 이 함수의 `ORIGIN` 도 바꿔 다시 배포하세요.
 
+Google 로그인은 Supabase의 Authentication > Providers > Google 에서 켜고, `supabase/07_social_login.sql` 을 실행합니다. 처음 로그인하면 약관 동의 화면이 나옵니다.
+
 비밀번호 찾기 메일은 아직 일반 회원에게 가지 않습니다 (Supabase 기본 메일은 프로젝트 팀원에게만 발송). 쓰려면 Authentication > Emails > SMTP Settings 에 메일 발송 서비스를 연결하고, URL Configuration 의 Site URL 과 Redirect URLs(`사이트주소/account.html`)를 넣으세요. 그 전에는 Supabase의 Authentication > Users 에서 회원을 도울 수 있습니다.
 
 ## 파일 구성

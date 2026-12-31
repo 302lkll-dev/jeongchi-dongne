@@ -34,6 +34,21 @@
     } }, h('h1', {}, title), parts, err, btn, h('div', { class: 'under' }, after)));
   }
   function done(title, text, ...more) { root.replaceChildren(h('div', { class: 'card login-box', role: 'status' }, h('h1', {}, title), h('p', {}, text), more)); }
+  // 구글은 카카오톡·인스타그램 같은 앱 안의 브라우저에서 로그인을 막으므로, 그때는 밖으로 여는 길을 안내
+  function google() {
+    const ua = navigator.userAgent, msg = h('p', { class: 'error', role: 'alert' });
+    const url = location.href.split('#')[0];
+    if (/KAKAOTALK/i.test(ua)) return h('div', { class: 'social' }, h('a', { class: 'btn wide', href: 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url) }, 'Google로 계속하기 (다른 브라우저로 열기)'),
+      h('p', { class: 'muted' }, '카카오톡 안에서는 Google 로그인이 막혀 있어 기본 브라우저로 엽니다.'));
+    if (/Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps|; wv\)/i.test(ua)) return h('p', { class: 'muted social' }, 'Google 로그인은 이 앱 안에서는 쓸 수 없습니다. 메뉴에서 "다른 브라우저로 열기"를 눌러 주세요.');
+    return h('div', { class: 'social' }, h('button', { class: 'btn wide', type: 'button', onclick: async e => {
+      const b = e.currentTarget; b.disabled = true; msg.textContent = '';
+      App.keepLogin('stay'); sessionStorage.setItem('next', next);
+      const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back, queryParams: { prompt: 'select_account' } } });
+      if (error) { msg.textContent = authError(error); b.disabled = false; }
+    } }, 'Google로 계속하기'), msg);
+  }
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const link = (hash, text) => h('a', { class: 'link', href: hash }, text);
 
   function login() {
@@ -42,7 +57,7 @@
       const { error } = await db.auth.signInWithPassword({ email: val('email'), password: $('#pw').value });
       if (error) return authError(error);
       location.href = next;
-    }, link('#signup', '회원가입'), link('#forgot', '비밀번호 찾기'));
+    }, google(), link('#signup', '회원가입'), link('#forgot', '비밀번호 찾기'));
   }
   function signup() {
     form('회원가입', '가입하기', [
@@ -67,7 +82,7 @@
       const { error: e2 } = await db.auth.signInWithPassword({ email, password });
       if (e2) { location.hash = ''; return; }   // 가입은 됐으니 로그인 화면으로
       location.href = next;
-    }, link('#', '이미 회원이에요'));
+    }, google(), link('#', '이미 회원이에요'));
   }
   function forgot() {
     form('비밀번호 찾기', '재설정 메일 받기', [field('email', '가입한 이메일', { type: 'email', autocomplete: 'email' })], async () => {

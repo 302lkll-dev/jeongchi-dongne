@@ -68,6 +68,30 @@
     return holder;
   }
 
+  // 구글로 처음 들어온 회원: 약관 동의와 닉네임
+  function consent() {
+    const nick = input('', { required: true, maxlength: '20', autocomplete: 'nickname' });
+    const check = (...t) => h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), h('span', {}, ...t));
+    box(h('h1', {}, '마지막 단계예요'), h('p', {}, '닉네임을 정하고 약관에 동의하면 가입이 끝납니다.'),
+      form('가입 마치기', [field('닉네임 (20자 이하)', nick), check('만 14세 이상입니다. (필수)'),
+        check(h('a', { href: 'terms.html', target: '_blank' }, '이용약관'), '에 동의합니다. (필수)'),
+        check('Google 계정의 이메일·이름·프로필 사진과 닉네임을 로그인과 강의 제공을 위해 탈퇴할 때까지 보관하는 데 동의합니다. (필수) ', h('a', { href: 'privacy.html', target: '_blank' }, '자세히'))], async () => {
+        if (!nick.value.trim()) stop('닉네임을 입력해 주세요.');
+        must(await db.rpc('agree_terms', { p_nickname: nick.value.trim() }));
+        leave() || show('가입이 끝났습니다. 환영합니다!');
+      }),
+      h('div', { class: 'under' }, twice('동의하지 않고 계정 지우기', '한 번 더 누르면 지워집니다', async () => {
+        must(await db.rpc('delete_my_account'));
+        await db.auth.signOut({ scope: 'local' }); location.href = 'index.html';
+      }), h('button', { class: 'btn small', type: 'button', onclick: out }, '로그아웃')));
+  }
+  // 로그인 전에 보던 페이지가 있으면 그리로 돌아감
+  function leave() {
+    const n = sessionStorage.getItem('next') || ''; sessionStorage.removeItem('next');
+    if (!/^[a-z]+\.html(\?[\w=&%-]*)?(#[\w-]*)?$/.test(n) || n.startsWith('account.html')) return false;
+    location.replace(n); return true;
+  }
+
   async function show(note) {
     const s = await session();
     if (!s) return location.replace('login.html?next=' + encodeURIComponent('account.html' + (location.hash === '#profile' ? '#profile' : '')));
@@ -80,12 +104,15 @@
       // 탈퇴했거나 만료된 로그인일 수 있으므로 나갈 길을 둠
       return box(h('p', { class: 'error', role: 'alert' }, '내 정보를 불러오지 못했습니다.'), h('div', { class: 'cta' }, h('button', { class: 'btn', type: 'button', onclick: () => show() }, '다시 시도'), h('button', { class: 'btn', type: 'button', onclick: out }, '로그아웃')));
     }
+    if (me && !me.agreed_at) return consent();
+    if (leave()) return;
+    const byEmail = ((s.user.app_metadata || {}).providers || ['email']).includes('email');
     const nick = input(me && me.nickname, { required: true, maxlength: '20' }), r = region(me);
     const cur = pwInput('current-password'), pw = pwInput('new-password');
     root.replaceChildren(...[
       h('div', { class: 'row' }, h('h1', {}, '내 정보'), h('button', { class: 'btn small', type: 'button', onclick: out }, '로그아웃')),
       note && h('p', { class: 'ok', role: 'status' }, note),
-      h('section', { class: 'card' }, h('h2', {}, '회원 정보'), h('p', { class: 'muted' }, s.user.email),
+      h('section', { class: 'card' }, h('h2', {}, '회원 정보'), h('p', { class: 'muted' }, s.user.email + (byEmail ? '' : ' (Google 로그인)')),
         form('저장', [field('닉네임', nick), field('활동 지역 (선택)', r.sido), field('시·군·구', r.sgg)], async () => {
           if (!nick.value.trim()) stop('닉네임을 입력해 주세요.');
           const rows = must(await db.from('members').update({ nickname: nick.value.trim(), sido: r.sido.value, sigungu: r.sgg.value }).eq('user_id', s.user.id).select('user_id'));
@@ -93,7 +120,7 @@
           return '저장했습니다.';
         })),
       profileCard(mine, s.user.id),
-      h('section', { class: 'card' }, h('h2', {}, '비밀번호 바꾸기'), form('바꾸기', [field('지금 비밀번호', cur), field('새 비밀번호 (8자 이상)', pw)], async () => {
+      byEmail && h('section', { class: 'card' }, h('h2', {}, '비밀번호 바꾸기'), form('바꾸기', [field('지금 비밀번호', cur), field('새 비밀번호 (8자 이상)', pw)], async () => {
         must(await db.auth.signInWithPassword({ email: s.user.email, password: cur.value }));
         must(await db.auth.updateUser({ password: pw.value }));
         cur.value = pw.value = '';
@@ -110,6 +137,8 @@
   async function out() { await db.auth.signOut({ scope: 'local' }); location.href = 'index.html'; }
 
   if (!db) return box(h('h1', {}, '내 정보'), h('p', {}, '아직 회원 기능이 연결되지 않았습니다.'));
+  const failed = fromMail.get('error') || new URLSearchParams(location.search).get('error');
+  if (failed && fromMail.get('error_code') !== 'otp_expired') return box(h('h1', {}, '로그인하지 못했습니다'), h('p', {}, failed === 'access_denied' ? 'Google 로그인을 취소했습니다.' : 'Google 로그인을 마치지 못했습니다. 다시 시도해 주세요.'), h('div', { class: 'cta' }, h('a', { class: 'btn', href: 'login.html' }, '로그인으로')));
   if (fromMail.get('error_code')) return box(h('h1', {}, '링크를 쓸 수 없습니다'), h('p', {}, '시간이 지났거나 이미 쓴 링크입니다. 메일을 다시 받아 주세요.'), h('div', { class: 'cta' }, h('a', { class: 'btn', href: 'login.html' }, '로그인'), h('a', { class: 'btn', href: 'login.html#forgot' }, '비밀번호 찾기')));
   const kind = fromMail.get('type');
   session().then(s => (s && kind === 'recovery' ? newPassword() : show(kind === 'signup' ? '이메일 인증이 끝났습니다. 환영합니다!' : '')), () => show());

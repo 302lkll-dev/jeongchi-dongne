@@ -133,7 +133,14 @@
       h('nav', { 'aria-label': '주요 메뉴' }, NAV.map(([href, t]) => h('a', { href, 'aria-current': here === href ? 'page' : null }, t))),
       h('a', { class: 'btn small login', id: 'loginBtn', href: 'login.html' }, '로그인'))));
   const showLogin = s => { const b = $('#loginBtn'); b.textContent = s ? '내 정보' : '로그인'; b.href = s ? 'account.html' : 'login.html'; };
-  if (db) { session().then(showLogin, () => {}); db.auth.onAuthStateChange((_, s) => showLogin(s)); }
+  // 약관 동의를 마치지 않은 회원(구글 첫 로그인)은 동의 화면으로 보냄
+  async function needConsent(s) {
+    if (!s || document.body.dataset.page || /(terms|privacy|refund|admin)\.html$/.test(location.pathname) || localStorage.getItem('agreed') === s.user.id) return;
+    const { data } = await db.from('members').select('agreed_at').eq('user_id', s.user.id).maybeSingle();
+    if (data && data.agreed_at) localStorage.setItem('agreed', s.user.id);
+    else if (data) location.href = 'account.html';
+  }
+  if (db) { session().then(s => { showLogin(s); return needConsent(s); }).catch(() => {}); db.auth.onAuthStateChange((_, s) => showLogin(s)); }
   document.body.append(h('footer', { class: 'site' }, h('div', { class: 'wrap' },
     h('strong', {}, C.SITE_NAME), h('p', {}, '지역을 배우고, 생각을 준비하는 공간'),
     h('p', { class: 'links' }, h('a', { href: 'terms.html' }, '이용약관'), h('a', { href: 'privacy.html' }, '개인정보처리방침'), h('a', { href: 'refund.html' }, '환불 규정'), h('a', { href: 'admin.html' }, '관리자')))));
